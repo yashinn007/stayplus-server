@@ -23,7 +23,27 @@ async function run() {
     await client.connect();
 
     const db = client.db("stayplus");
-    //const destinationCollection = db.collection("destinations");
+    const propertyCollection = db.collection("properties");
+
+    // get all property data
+    app.get("/api/property", async (req, res) => {
+      const result = await propertyCollection.find().toArray();
+      res.send(result);
+    });
+
+    //post property data
+    app.post("/api/property", async (req, res) => {
+      const propertyData = req.body;
+      const result = await propertyCollection.insertOne(propertyData);
+
+      if (!result) {
+        return res
+          .status(404)
+          .json({ message: "Something wrong! Property not added." });
+      }
+
+      res.send(result);
+    });
 
     await client.db("admin").command({ ping: 1 });
     console.log("You successfully connected to MongoDB!");
