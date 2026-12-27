@@ -2,7 +2,7 @@ require("dotenv").config();
 const express = require("express");
 const app = express();
 const cors = require("cors");
-const { MongoClient, ServerApiVersion } = require("mongodb");
+const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 const port = process.env.PORT || 5000;
 const URI = process.env.MONGODB_URI;
 
@@ -25,9 +25,17 @@ async function run() {
     const db = client.db("stayplus");
     const propertyCollection = db.collection("properties");
 
-    // get all property data
+    // get all property data (public route) / TODO: filter data by Status /
     app.get("/api/property", async (req, res) => {
       const result = await propertyCollection.find().toArray();
+      res.send(result);
+    });
+
+    //get owner's All properties
+    app.get("/api/property/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { ownerId: id };
+      const result = await propertyCollection.find(query).toArray();
       res.send(result);
     });
 
@@ -36,12 +44,31 @@ async function run() {
       const propertyData = req.body;
       const result = await propertyCollection.insertOne(propertyData);
 
-      if (!result) {
-        return res
-          .status(404)
-          .json({ message: "Something wrong! Property not added." });
-      }
+      res.send(result);
+    });
 
+    //update property data
+    app.patch("/api/property/:id", async (req, res) => {
+      const id = req.params.id;
+      const updatedData = req.body;
+
+      const query = {
+        _id: new ObjectId(id),
+      };
+      const updateDoc = {
+        $set: updatedData,
+      };
+
+      const result = await propertyCollection.updateOne(query, updateDoc);
+
+      res.send(result);
+    });
+
+    //delete property  data
+    app.delete("/api/property/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const result = await propertyCollection.deleteOne(query);
       res.send(result);
     });
 
