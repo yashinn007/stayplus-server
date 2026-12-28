@@ -25,16 +25,25 @@ async function run() {
     const db = client.db("stayplus");
     const propertyCollection = db.collection("properties");
 
-    // get all property data (public route) / TODO: filter data by Status /
+    //get single property
+    app.get("/api/single-property-details/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const result = await propertyCollection.findOne(query);
+      res.send(result);
+    });
+
+    // get all property data (public route)
     app.get("/api/property", async (req, res) => {
-      const result = await propertyCollection.find().toArray();
+      const query = { status: "approved" };
+      const result = await propertyCollection.find(query).toArray();
       res.send(result);
     });
 
     //get owner's All properties
-    app.get("/api/property/:id", async (req, res) => {
-      const id = req.params.id;
-      const query = { ownerId: id };
+    app.get("/api/property/:ownerId", async (req, res) => {
+      const ownerId = req.params.ownerId;
+      const query = { ownerId: ownerId };
       const result = await propertyCollection.find(query).toArray();
       res.send(result);
     });
