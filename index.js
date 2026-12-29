@@ -24,6 +24,7 @@ async function run() {
 
     const db = client.db("stayplus");
     const propertyCollection = db.collection("properties");
+    const bookingCollection = db.collection("bookings");
 
     //get single property
     app.get("/api/single-property-details/:id", async (req, res) => {
@@ -69,7 +70,6 @@ async function run() {
       };
 
       const result = await propertyCollection.updateOne(query, updateDoc);
-
       res.send(result);
     });
 
@@ -78,6 +78,21 @@ async function run() {
       const id = req.params.id;
       const query = { _id: new ObjectId(id) };
       const result = await propertyCollection.deleteOne(query);
+      res.send(result);
+    });
+
+    //booking related API's
+    // create booking data
+    app.post("/api/bookings", async (req, res) => {
+      const data = req.body;
+      const bookingData = {
+        ...data,
+        paymentStatus: "successful",
+        bookingStatus: "pending",
+        createAt: new Date(),
+      };
+      const result = await bookingCollection.insertOne(bookingData);
+
       res.send(result);
     });
 
