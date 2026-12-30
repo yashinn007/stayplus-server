@@ -25,6 +25,7 @@ async function run() {
     const db = client.db("stayplus");
     const propertyCollection = db.collection("properties");
     const bookingCollection = db.collection("bookings");
+    const usersCollection = db.collection("user");
 
     //get single property
     app.get("/api/single-property-details/:id", async (req, res) => {
@@ -91,9 +92,51 @@ async function run() {
         bookingStatus: "pending",
         createAt: new Date(),
       };
+      // Check existing booking
+      const existingBooking = await bookingCollection.findOne({
+        stripeSessionId: bookingData.stripeSessionId,
+      });
+
+      // If booking already exists
+      if (existingBooking) {
+        return res.send({
+          success: true,
+          alreadyExists: true,
+          insertedId: existingBooking._id,
+        });
+      }
+
+      // Insert new booking
       const result = await bookingCollection.insertOne(bookingData);
 
-      res.send(result);
+      res.send({
+        success: true,
+        insertedId: result.insertedId,
+      });
+    });
+
+    // get booking data for tenant
+    app.get("/api/tenant/bookings/:tenantId", async (req, res) => {
+      const tenantId = req.params.tenantId;
+
+      const tenant = await usersCollection.findOne({
+        _id: new ObjectId(tenantId),
+      });
+
+      if (!tenant) {
+        return res.status(404).send({
+          message: "Tenant not found",
+        });
+      }
+
+      // Step 2: Find bookings using tenant email
+      const query = {
+        tenantEmail: tenant.email,
+      };
+
+      const bookings = await bookingCollection.find(query).toArray();
+
+      res.send(bookings);
     });
 
     await client.db("admin").command({ ping: 1 });
