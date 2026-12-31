@@ -140,6 +140,36 @@ async function run() {
       res.send(bookings);
     });
 
+    // Get tenant's favorite properties
+    app.get("/api/tenant/favorites/:tenantId", async (req, res) => {
+      try {
+        const { tenantId } = req.params;
+
+        //Get favorite properties of this tenant
+        const favorites = await favoriteCollection
+          .find({ tenantId: tenantId })
+          .toArray();
+
+        //Extract property IDs
+        const propertyIds = favorites.map(
+          (favorite) => new ObjectId(favorite.propertyId),
+        );
+
+        //Get property details using property IDs
+        const properties = await propertyCollection
+          .find({
+            _id: { $in: propertyIds },
+          })
+          .toArray();
+
+        res.send(properties);
+      } catch (error) {
+        res.status(500).send({
+          message: "Failed to fetch favorite properties",
+        });
+      }
+    });
+
     //add favourites properties
     app.post("/api/tenant/favorites", async (req, res) => {
       const data = req.body;
