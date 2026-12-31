@@ -26,6 +26,7 @@ async function run() {
     const propertyCollection = db.collection("properties");
     const bookingCollection = db.collection("bookings");
     const usersCollection = db.collection("user");
+    const favoriteCollection = db.collection("favorites");
 
     //get single property
     app.get("/api/single-property-details/:id", async (req, res) => {
@@ -50,7 +51,7 @@ async function run() {
       res.send(result);
     });
 
-    //post property data
+    //add property data
     app.post("/api/property", async (req, res) => {
       const propertyData = req.body;
       const result = await propertyCollection.insertOne(propertyData);
@@ -138,6 +139,51 @@ async function run() {
 
       res.send(bookings);
     });
+
+    //add favourites properties
+    app.post("/api/tenant/favorites", async (req, res) => {
+      const data = req.body;
+      const result = await favoriteCollection.insertOne(data);
+
+      res.send(result);
+    });
+
+    //is property already exists?
+    app.get(
+      "/api/tenant/favorites/check/:propertyId/:tenantId",
+      async (req, res) => {
+        try {
+          const { propertyId, tenantId } = req.params;
+          const result = await favoriteCollection.findOne({
+            propertyId,
+            tenantId,
+          });
+
+          res.json({
+            exists: Boolean(result),
+            data: result,
+          });
+        } catch (error) {
+          console.error("Error checking favorite:", error);
+          res.status(500).json({ exists: false, error: "Server error" });
+        }
+      },
+    );
+    //delete favourites properties
+    app.delete(
+      "/api/tenant/favorites/:propertyId/:tenantId",
+      async (req, res) => {
+        const { propertyId, tenantId } = req.params;
+
+        const query = {
+          propertyId,
+          tenantId,
+        };
+
+        const result = await favoriteCollection.deleteOne(query);
+        res.send(result);
+      },
+    );
 
     await client.db("admin").command({ ping: 1 });
     console.log("You successfully connected to MongoDB!");
