@@ -27,6 +27,12 @@ async function run() {
     const bookingCollection = db.collection("bookings");
     const usersCollection = db.collection("user");
     const favoriteCollection = db.collection("favorites");
+    const reviewCollection = db.collection("reviews");
+    // same user can't abel to review second time.
+    await reviewCollection.createIndex(
+      { propertyId: 1, userId: 1 },
+      { unique: true },
+    );
 
     //get single property
     app.get("/api/single-property-details/:id", async (req, res) => {
@@ -214,6 +220,181 @@ async function run() {
         res.send(result);
       },
     );
+
+    // create review
+    app.post("/api/reviews", async (req, res) => {
+      try {
+        const { propertyId, userId, userName, rating, comment } = req.body;
+
+        // Validation
+        if (!propertyId || !userId || !comment?.trim()) {
+          return res.status(400).send({
+            success: false,
+            message: "Required fields are missing",
+          });
+        }
+
+        if (!ObjectId.isValid(propertyId)) {
+          return res.status(400).send({
+            success: false,
+            message: "Invalid property ID",
+          });
+        }
+
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+          return res.status(400).send({
+            success: false,
+            message: "Rating must be between 1 and 5",
+          });
+        }
+
+        // Check property existence
+        const property = await propertyCollection.findOne({
+          _id: new ObjectId(propertyId),
+        });
+
+        if (!property) {
+          return res.status(404).send({
+            success: false,
+            message: "Property not found",
+          });
+        }
+
+        // Check duplicate review
+        const existingReview = await reviewCollection.findOne({
+          propertyId,
+          userId,
+        });
+
+        if (existingReview) {
+          return res.status(409).send({
+            success: false,
+            message: "You have already reviewed this property",
+          });
+        }
+
+        const reviewData = {
+          propertyId,
+          userId,
+          userName: userName || "Anonymous",
+          rating,
+          comment: comment.trim(),
+          createdAt: new Date(),
+        };
+
+        const result = await reviewCollection.insertOne(reviewData);
+
+        res.status(201).send({
+          success: true,
+          message: "Review submitted successfully",
+          review: {
+            ...reviewData,
+            _id: result.insertedId,
+          },
+        });
+      } catch (error) {
+        if (error.code === 11000) {
+          return res.status(409).send({
+            success: false,
+            message: "You have already reviewed this property",
+          });
+        }
+
+        console.error("Create review error:", error);
+
+        res.status(500).send({
+          success: false,
+          message: "Failed to submit review",
+        });
+      }
+    });
+
+    // get all reviews for a property
+    app.get("/api/reviews/:propertyId", async (req, res) => {
+      try {
+        const { propertyId } = req.params;
+
+        if (!ObjectId.isValid(propertyId)) {
+          return res.status(400).send({
+            success: false,
+            message: "Invalid property ID",
+          });
+        }
+
+        const reviews = await reviewCollection
+          .find({ propertyId })
+          .sort({ createdAt: -1 })
+          .toArray();
+
+        const totalReviews = reviews.length;
+
+        const averageRating =
+          totalReviews > 0
+            ? reviews.reduce((sum, review) => sum + review.rating, 0) /
+              totalReviews
+            : 0;
+
+        res.send({
+          success: true,
+          reviews,
+          totalReviews,
+          averageRating: Number(averageRating.toFixed(1)),
+        });
+      } catch (error) {
+        console.error("Get reviews error:", error);
+
+        res.status(500).send({
+          success: false,
+          message: "Failed to fetch reviews",
+        });
+      }
+    });
+
+    // delete own review
+    app.delete("/api/reviews/:id", async (req, res) => {
+      try {
+        const { id } = req.params;
+        const { userId } = req.query;
+
+        if (!ObjectId.isValid(id)) {
+          return res.status(400).send({
+            success: false,
+            message: "Invalid review ID",
+          });
+        }
+
+        if (!userId) {
+          return res.status(400).send({
+            success: false,
+            message: "User ID is required",
+          });
+        }
+
+        const result = await reviewCollection.deleteOne({
+          _id: new ObjectId(id),
+          userId,
+        });
+
+        if (result.deletedCount === 0) {
+          return res.status(404).send({
+            success: false,
+            message: "Review not found or unauthorized",
+          });
+        }
+
+        res.send({
+          success: true,
+          message: "Review deleted successfully",
+        });
+      } catch (error) {
+        console.error("Delete review error:", error);
+
+        res.status(500).send({
+          success: false,
+          message: "Failed to delete review",
+        });
+      }
+    });
 
     await client.db("admin").command({ ping: 1 });
     console.log("You successfully connected to MongoDB!");
