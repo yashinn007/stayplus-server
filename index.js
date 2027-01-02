@@ -28,7 +28,7 @@ async function run() {
     const usersCollection = db.collection("user");
     const favoriteCollection = db.collection("favorites");
     const reviewCollection = db.collection("reviews");
-    // same user can't abel to review second time.
+    // Compound Unique Index. same user can't abel to review second time.
     await reviewCollection.createIndex(
       { propertyId: 1, userId: 1 },
       { unique: true },
@@ -89,7 +89,7 @@ async function run() {
       res.send(result);
     });
 
-    //booking related API's
+    //booking related API's-----------------------------------------------------------
     // create booking data
     app.post("/api/bookings", async (req, res) => {
       const data = req.body;
@@ -146,7 +146,63 @@ async function run() {
       res.send(bookings);
     });
 
-    // Get tenant's favorite properties
+    //get booking data for owner
+    app.get("/api/owner/bookings/:ownerId", async (req, res) => {
+      const ownerId = req.params.ownerId;
+
+      const owner = await usersCollection.findOne({
+        _id: new ObjectId(ownerId),
+      });
+
+      if (!owner) {
+        return res.status(404).send({
+          message: "Owner not found",
+        });
+      }
+
+      // Step 2: Find bookings using owner email
+      const query = {
+        ownerEmail: owner.email,
+      };
+
+      const bookings = await bookingCollection.find(query).toArray();
+
+      res.send(bookings);
+    });
+
+    // Update booking status
+    app.patch("/api/owner/bookings/:bookingId", async (req, res) => {
+      try {
+        const bookingId = req.params.bookingId;
+        const { status } = req.body;
+
+        const query = {
+          _id: new ObjectId(bookingId),
+        };
+
+        const updateStatus = {
+          $set: {
+            bookingStatus: status,
+          },
+        };
+
+        const result = await bookingCollection.updateOne(query, updateStatus);
+
+        if (result.matchedCount === 0) {
+          return res.status(404).send({
+            message: "Booking not found",
+          });
+        }
+
+        res.send(result);
+      } catch (error) {
+        res.status(500).send({
+          message: "Failed to update booking status",
+          error: error.message,
+        });
+      }
+    });
+    // Get tenant's favorite properties--------------------------------------------------------
     app.get("/api/tenant/favorites/:tenantId", async (req, res) => {
       try {
         const { tenantId } = req.params;
@@ -221,7 +277,7 @@ async function run() {
       },
     );
 
-    // create review
+    // create review---------------------------------------------------------------------------
     app.post("/api/reviews", async (req, res) => {
       try {
         const { propertyId, userId, userName, rating, comment } = req.body;
